@@ -68,6 +68,28 @@ def sweep(shows):
                           "poster": (s.get("image") or {}).get("medium")})
 
 
+def add_requested(shows):
+    """Shows named in add.txt, one per line. A name can stay in the file once it is added."""
+    for name in map(str.strip, open("add.txt")):
+        if not name or name.startswith("#"):
+            continue
+        found = get("https://api.tvmaze.com/search/shows?q=" + urllib.parse.quote(name, safe=""))
+        if not found:
+            print("not found:", name)
+            continue
+        s = found[0]["show"]
+        network = (s.get("network") or s.get("webChannel") or {}).get("name") or "Other"
+        imdb = find_imdb(s) if s.get("premiered") else None
+        if not imdb:
+            print("no IMDb id yet, will retry:", name)
+        elif s["id"] not in {x["id"] for x in shows} and imdb not in {x.get("imdb") for x in shows}:
+            row = network if network in SWEPT else "Other Cable"
+            print("added:", s["name"], s["premiered"], "to", row)
+            shows.append({"id": s["id"], "imdb": imdb, "name": s["name"], "network": network,
+                          "rows": [row], "premiered": s["premiered"],
+                          "poster": (s.get("image") or {}).get("medium")})
+
+
 def write(path, data):
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w") as f:
@@ -81,6 +103,7 @@ def freshness(show):
 
 
 shows = json.load(open("shows.json"))
+add_requested(shows)
 sweep(shows)
 with open("shows.json", "w") as f:
     f.write("[\n" + ",\n".join("  " + json.dumps(s, ensure_ascii=False) for s in shows) + "\n]\n")
