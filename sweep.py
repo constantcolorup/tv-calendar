@@ -9,8 +9,10 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from zoneinfo import ZoneInfo
 
-ROWS = ["CNN", "FOX", "NBC", "CBS", "ABC", "HGTV", "Food Network", "Other Cable"]
+ROWS = ["CNN", "FOX", "NBC", "CBS", "ABC", "HGTV", "Food Network",
+        "TBS", "Nat Geo", "MTV", "FX", "Other Cable"]
 SWEPT = set(ROWS) - {"Other Cable"}  # that row is hand-picked
+ROW_NAMES = {"National Geographic": "Nat Geo", "FXX": "FX"}  # TVmaze name: row name
 SKIP_TYPES = {"Sports", "Award Show"}
 TODAY = dt.datetime.now(ZoneInfo("America/New_York")).date()
 DAYS = [TODAY + dt.timedelta(d) for d in range(-int(os.environ.get("DAYS_BACK", 75)), 15)]
@@ -56,7 +58,8 @@ def sweep(shows):
         if s["id"] in known:
             known[s["id"]]["premiered"] = s["premiered"]
             continue
-        if network not in SWEPT or s["type"] in SKIP_TYPES:
+        row = ROW_NAMES.get(network, network)
+        if row not in SWEPT or s["type"] in SKIP_TYPES:
             continue
         imdb = find_imdb(s)
         if not imdb:
@@ -64,7 +67,7 @@ def sweep(shows):
         elif imdb not in imdbs:
             print("new:", s["name"], network)
             shows.append({"id": s["id"], "imdb": imdb, "name": s["name"], "network": network,
-                          "rows": [network], "premiered": s["premiered"],
+                          "rows": [row], "premiered": s["premiered"],
                           "poster": (s.get("image") or {}).get("medium")})
 
 
@@ -83,7 +86,8 @@ def add_requested(shows):
         if not imdb:
             print("no IMDb id yet, will retry:", name)
         elif s["id"] not in {x["id"] for x in shows} and imdb not in {x.get("imdb") for x in shows}:
-            row = network if network in SWEPT else "Other Cable"
+            row = ROW_NAMES.get(network, network)
+            row = row if row in SWEPT else "Other Cable"
             print("added:", s["name"], s["premiered"], "to", row)
             shows.append({"id": s["id"], "imdb": imdb, "name": s["name"], "network": network,
                           "rows": [row], "premiered": s["premiered"],
@@ -109,7 +113,7 @@ with open("shows.json", "w") as f:
     f.write("[\n" + ",\n".join("  " + json.dumps(s, ensure_ascii=False) for s in shows) + "\n]\n")
 
 write("manifest.json", {
-    "id": "tv.network.rows", "version": "1.0.0", "name": "TV Networks",
+    "id": "tv.network.rows", "version": "1.1.0", "name": "TV Networks",
     "description": "Shows by network, new ones first. Schedule data: TVmaze.",
     "resources": ["catalog"], "types": ["series"], "idPrefixes": ["tt"],
     "catalogs": [{"type": "series", "id": norm(r), "name": r} for r in ROWS],
