@@ -130,6 +130,25 @@ def add_hallmark(movies):
                 movies.append({"imdb": imdb, "name": name, "premiered": day})
 
 
+def rated_posters(imdbs):
+    """Posters with IMDb, Metacritic and Rotten Tomatoes scores, from ratingposterdb.com's free public key.
+    Titles it does not have, or all of them if it is down, keep their plain poster."""
+    def check(imdb):
+        url = f"https://api.ratingposterdb.com/t0-free-rpdb/imdb/poster-default/{imdb}.jpg"
+        for _ in range(2):
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "tv-calendar"})
+                with urllib.request.urlopen(req, timeout=10) as r:
+                    if r.headers.get_content_type().startswith("image/"):
+                        return imdb, url
+            except Exception:
+                time.sleep(0.5)
+        return imdb, None
+
+    with ThreadPoolExecutor(8) as pool:
+        return {imdb: url for imdb, url in pool.map(check, sorted(imdbs)) if url}
+
+
 def write(path, data):
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w") as f:
@@ -156,9 +175,11 @@ except Exception as e:  # the shows must still update if Wikipedia changes or is
 movies = sorted(movies, key=lambda m: m["premiered"], reverse=True)[:100]
 with open("movies.json", "w") as f:
     f.write("[\n" + ",\n".join("  " + json.dumps(m, ensure_ascii=False) for m in movies) + "\n]\n")
+rated = rated_posters({s["imdb"] for s in shows if s["rows"]} | {m["imdb"] for m in movies})
+print("posters with ratings:", len(rated))
 write("catalog/movie/hallmark.json", {"metas": [
     {"id": m["imdb"], "type": "movie", "name": m["name"], "releaseInfo": m["premiered"][:4],
-     "poster": f"https://images.metahub.space/poster/medium/{m['imdb']}/img"} for m in movies]})
+     "poster": rated.get(m["imdb"]) or f"https://images.metahub.space/poster/medium/{m['imdb']}/img"} for m in movies]})
 print("Hallmark", len(movies))
 
 write("manifest.json", {
@@ -172,5 +193,5 @@ for row in ROWS:
     listed = sorted((s for s in shows if row in s["rows"]), key=freshness, reverse=True)
     write(f"catalog/series/{norm(row)}.json", {"metas": [
         {"id": s["imdb"], "type": "series", "name": s["name"],
-         "poster": s.get("poster") or f"https://images.metahub.space/poster/medium/{s['imdb']}/img"} for s in listed]})
+         "poster": rated.get(s["imdb"]) or s.get("poster") or f"https://images.metahub.space/poster/medium/{s['imdb']}/img"} for s in listed]})
     print(row, len(listed))
