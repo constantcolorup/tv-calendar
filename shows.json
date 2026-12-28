@@ -161,5 +161,6 @@
   {"id": 54198, "imdb": "tt14452776", "name": "The Bear", "network": "FX", "rows": ["FX"]},
   {"id": 83946, "imdb": "tt33049767", "name": "Adults", "network": "FX", "rows": ["FX"]},
   {"id": 79916, "imdb": "tt33517752", "name": "The Beauty", "network": "FX", "rows": ["FX"]},
-  {"id": 32, "imdb": "tt2802850", "name": "Fargo", "network": "FX", "rows": ["FX"]}
+  {"id": 32, "imdb": "tt2802850", "name": "Fargo", "network": "FX", "rows": ["FX"]},
+  {"id": 96607, "imdb": "tt50930548", "name": "Animal Oddballs", "network": "National Geographic", "rows": ["Nat Geo"], "premiered": "2026-12-26", "poster": "https://static.tvmaze.com/uploads/images/medium_portrait/658/1645881.jpg"}
 ]
